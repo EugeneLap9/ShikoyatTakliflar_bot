@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Заявка о проблеме</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f1f2f6);
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8a8f98);
+    --accent: var(--tg-theme-button-color, #2a8bf2);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --danger: var(--tg-theme-destructive-text-color, #e5484d);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 16px 24px;
+    background: var(--bg2); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  h1 { font-size: 18px; font-weight: 600; margin: 4px 4px 14px; }
+  .card { background: var(--bg); border-radius: 14px; padding: 14px; }
+  label { display: block; font-size: 13px; color: var(--hint); margin: 0 2px 6px; }
+  .field + .field { margin-top: 14px; }
+  input, textarea {
+    width: 100%; border: 1px solid transparent; border-radius: 10px;
+    background: var(--bg2); color: var(--text);
+    font: inherit; padding: 11px 12px; outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { min-height: 120px; resize: vertical; }
+  .err { color: var(--danger); font-size: 12px; margin: 5px 2px 0; display: none; }
+  .field.bad .err { display: block; }
+  .field.bad input, .field.bad textarea { border-color: var(--danger); }
+  .count { float: right; font-size: 12px; color: var(--hint); }
+  #fallbackBtn {
+    display: none; width: 100%; margin-top: 16px; border: 0; border-radius: 12px;
+    padding: 13px; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600;
+  }
+  .btn {
+    display: block; width: 100%; margin-top: 12px; border: 0; border-radius: 12px;
+    padding: 13px; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600;
+  }
+  .btn.ghost { background: var(--bg); color: var(--accent); }
+  #againBtn { margin-top: 28px; }
+  #done { display: none; text-align: center; padding: 48px 16px; }
+  #done .ok { font-size: 44px; }
+  #status { text-align: center; color: var(--danger); font-size: 13px; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<div id="form">
+  <h1>Заявка о проблеме</h1>
+  <div class="card">
+    <div class="field" id="f-num">
+      <label for="num">Номер заявки</label>
+      <input id="num" inputmode="numeric" maxlength="50" placeholder="10452" autocomplete="off">
+      <div class="err">Укажите номер заявки</div>
+    </div>
+    <div class="field" id="f-short">
+      <label for="short">Коротко: в чём проблема <span class="count" id="c-short">0/200</span></label>
+      <input id="short" maxlength="200" placeholder="Не проходит оплата картой" autocomplete="off">
+      <div class="err">Опишите проблему коротко</div>
+    </div>
+    <div class="field" id="f-desc">
+      <label for="desc">С чем возникла сложность</label>
+      <textarea id="desc" maxlength="3000" placeholder="Что делали, что пошло не так, что видите на экране"></textarea>
+      <div class="err">Опишите, с чем возникла сложность</div>
+    </div>
+  </div>
+  <button id="fallbackBtn" type="button">Отправить</button>
+  <div id="status"></div>
+</div>
+
+<div id="done">
+  <div class="ok">✅</div>
+  <h1>Заявка отправлена</h1>
+  <div style="color:var(--hint)" id="doneNum"></div>
+  <button id="againBtn" type="button" class="btn">Заполнить ещё одну</button>
+  <button id="closeBtn" type="button" class="btn ghost">Закрыть</button>
+</div>
+
+<script>
+  // ВСТАВЬТЕ ссылку веб-приложения Apps Script (заканчивается на /exec)
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzohIz_4xGZdk3BXBR4wudbkYtzvfvCfo1TNdGjAIXVySa42iDRxDMOQypmvrhJYILjCw/exec';
+
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const inTelegram = !!(tg && tg.initData);
+  const $ = id => document.getElementById(id);
+  let sending = false;
+
+  if (tg) { tg.ready(); tg.expand(); }
+
+  $('short').addEventListener('input', e => { $('c-short').textContent = e.target.value.length + '/200'; });
+  ['num', 'short', 'desc'].forEach(id =>
+    $(id).addEventListener('input', () => $('f-' + id).classList.remove('bad')));
+
+  function validate() {
+    let ok = true;
+    ['num', 'short', 'desc'].forEach(id => {
+      const empty = !$(id).value.trim();
+      $('f-' + id).classList.toggle('bad', empty);
+      if (empty) ok = false;
+    });
+    return ok;
+  }
+
+  async function submit() {
+    if (sending) return;
+    $('status').textContent = '';
+    if (!validate()) { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); return; }
+    if (!inTelegram) { $('status').textContent = 'Откройте форму из Telegram, чтобы отправить.'; return; }
+
+    sending = true;
+    if (tg.MainButton) tg.MainButton.showProgress();
+    try {
+      // text/plain без заголовков — чтобы запрос к Apps Script прошёл без CORS-preflight
+      const r = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          initData: tg.initData,
+          num: $('num').value.trim(),
+          short: $('short').value.trim(),
+          desc: $('desc').value.trim(),
+        }),
+      });
+      const res = await r.json();
+      if (!res.ok) throw new Error(res.error || 'Ошибка');
+      $('doneNum').textContent = 'Заявка № ' + $('num').value.trim();
+      $('form').style.display = 'none';
+      $('done').style.display = 'block';
+      tg.MainButton.hide();
+      if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+    } catch (e) {
+      $('status').textContent = 'Не удалось отправить: ' + e.message + '. Попробуйте ещё раз.';
+    } finally {
+      sending = false;
+      if (tg.MainButton) tg.MainButton.hideProgress();
+    }
+  }
+
+  // Новая заявка: очистить поля и вернуть форму
+  $('againBtn').addEventListener('click', () => {
+    ['num', 'short', 'desc'].forEach(id => { $(id).value = ''; $('f-' + id).classList.remove('bad'); });
+    $('c-short').textContent = '0/200';
+    $('status').textContent = '';
+    $('done').style.display = 'none';
+    $('form').style.display = 'block';
+    if (inTelegram && tg.MainButton) tg.MainButton.show();
+    window.scrollTo(0, 0);
+    $('num').focus();
+  });
+  $('closeBtn').addEventListener('click', () => { if (tg) tg.close(); });
+
+  if (inTelegram && tg.MainButton) {
+    tg.MainButton.setText('Отправить');
+    tg.MainButton.onClick(submit);
+    tg.MainButton.show();
+  } else {
+    $('fallbackBtn').style.display = 'block';
+    $('fallbackBtn').addEventListener('click', submit);
+  }
+</script>
+</body>
+</html>
