@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Заявка о проблеме</title>
+<title>Обратная связь</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
@@ -17,12 +17,25 @@
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 16px 16px 24px;
+    margin: 0; padding: 12px 16px 24px;
     background: var(--bg2); color: var(--text);
-    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  h1 { font-size: 18px; font-weight: 600; margin: 4px 4px 14px; }
+  .top { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+  .lang { display: inline-flex; background: var(--bg); border-radius: 10px; padding: 3px; }
+  .lang button {
+    border: 0; background: transparent; color: var(--hint); font: inherit; font-size: 13px; font-weight: 600;
+    padding: 5px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .lang button.on { background: var(--accent); color: var(--accent-text); }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
   .card { background: var(--bg); border-radius: 14px; padding: 14px; }
+  .card + .card { margin-top: 12px; }
+  .intro p { margin: 0 0 8px; font-size: 14px; }
+  .intro ul { margin: 0 0 8px; padding-left: 18px; font-size: 14px; }
+  .intro .more { display: none; }
+  .intro.open .more { display: block; }
+  .toggle { border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; padding: 0; cursor: pointer; }
   label { display: block; font-size: 13px; color: var(--hint); margin: 0 2px 6px; }
   .field + .field { margin-top: 14px; }
   input, textarea {
@@ -31,71 +44,181 @@
     font: inherit; padding: 11px 12px; outline: none;
   }
   input:focus, textarea:focus { border-color: var(--accent); }
-  textarea { min-height: 120px; resize: vertical; }
+  textarea { min-height: 110px; resize: vertical; }
   .err { color: var(--danger); font-size: 12px; margin: 5px 2px 0; display: none; }
   .field.bad .err { display: block; }
   .field.bad input, .field.bad textarea { border-color: var(--danger); }
-  .count { float: right; font-size: 12px; color: var(--hint); }
-  #fallbackBtn {
-    display: none; width: 100%; margin-top: 16px; border: 0; border-radius: 12px;
-    padding: 13px; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600;
-  }
   .btn {
     display: block; width: 100%; margin-top: 12px; border: 0; border-radius: 12px;
     padding: 13px; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600;
   }
   .btn.ghost { background: var(--bg); color: var(--accent); }
-  #againBtn { margin-top: 28px; }
-  #done { display: none; text-align: center; padding: 48px 16px; }
+  #fallbackBtn { display: none; margin-top: 16px; }
+  #done { display: none; text-align: center; padding: 40px 8px; }
   #done .ok { font-size: 44px; }
+  #againBtn { margin-top: 28px; }
   #status { text-align: center; color: var(--danger); font-size: 13px; margin-top: 12px; }
 </style>
 </head>
 <body>
 
+<div class="top">
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="ru">RU</button>
+    <button type="button" data-lang="uz">UZ</button>
+  </div>
+</div>
+
 <div id="form">
-  <h1>Заявка о проблеме</h1>
+  <div class="card intro" id="intro">
+    <h1 data-t="title"></h1>
+    <p data-t="p1"></p>
+    <div class="more">
+      <p data-t="p2"></p>
+      <p data-t="p3"></p>
+      <ul id="examples"></ul>
+      <p data-t="p4"></p>
+      <p data-t="p5" style="margin:0"></p>
+    </div>
+    <button type="button" class="toggle" id="introToggle"></button>
+  </div>
+
   <div class="card">
     <div class="field" id="f-num">
-      <label for="num">Номер заявки</label>
-      <input id="num" inputmode="numeric" maxlength="50" placeholder="10452" autocomplete="off">
-      <div class="err">Укажите номер заявки</div>
+      <label for="num" data-t="l1"></label>
+      <input id="num" maxlength="50" autocomplete="off" autocapitalize="characters" placeholder="UMBS123456">
+      <div class="err" data-t="e1"></div>
     </div>
     <div class="field" id="f-short">
-      <label for="short">Коротко: в чём проблема <span class="count" id="c-short">0/200</span></label>
-      <input id="short" maxlength="200" placeholder="Не проходит оплата картой" autocomplete="off">
-      <div class="err">Опишите проблему коротко</div>
+      <label for="short" data-t="l2"></label>
+      <textarea id="short" maxlength="1000" style="min-height:70px"></textarea>
+      <div class="err" data-t="e2"></div>
     </div>
     <div class="field" id="f-desc">
-      <label for="desc">С чем возникла сложность</label>
-      <textarea id="desc" maxlength="3000" placeholder="Что делали, что пошло не так, что видите на экране"></textarea>
-      <div class="err">Опишите, с чем возникла сложность</div>
+      <label for="desc" data-t="l3"></label>
+      <textarea id="desc" maxlength="3000"></textarea>
+      <div class="err" data-t="e3"></div>
     </div>
   </div>
-  <button id="fallbackBtn" type="button">Отправить</button>
+  <button id="fallbackBtn" type="button" class="btn" data-t="send"></button>
   <div id="status"></div>
 </div>
 
 <div id="done">
   <div class="ok">✅</div>
-  <h1>Заявка отправлена</h1>
+  <h1 data-t="doneTitle"></h1>
   <div style="color:var(--hint)" id="doneNum"></div>
-  <button id="againBtn" type="button" class="btn">Заполнить ещё одну</button>
-  <button id="closeBtn" type="button" class="btn ghost">Закрыть</button>
+  <div style="color:var(--hint);margin-top:6px" data-t="thanks"></div>
+  <button id="againBtn" type="button" class="btn" data-t="again"></button>
+  <button id="closeBtn" type="button" class="btn ghost" data-t="close"></button>
 </div>
 
 <script>
   // ВСТАВЬТЕ ссылку веб-приложения Apps Script (заканчивается на /exec)
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzohIz_4xGZdk3BXBR4wudbkYtzvfvCfo1TNdGjAIXVySa42iDRxDMOQypmvrhJYILjCw/exec';
 
+  const T = {
+    ru: {
+      title: 'Уважаемые партнёры!',
+      p1: 'Мы хотим собрать вашу обратную связь о проблемах и сложностях, с которыми вы сталкивались при обращении в бизнес-поддержку.',
+      p2: 'Просим вас поделиться конкретными случаями, когда взаимодействие с поддержкой прошло не так, как ожидалось.',
+      p3: 'В поле «Результат обращения» опишите, чем завершилось обращение. Например:',
+      examples: [
+        'Не получили помощь в решении вопроса.',
+        'Не получили ответ.',
+        'Заявка была оформлена некорректно.',
+        'При оформлении заявки вас неправильно поняли или неверно зафиксировали суть проблемы.',
+        'Другая проблема (укажите какая).',
+      ],
+      p4: 'Ваша обратная связь поможет нам выявить проблемные места и улучшить качество работы бизнес-поддержки.',
+      p5: 'Заранее благодарим за участие и помощь!',
+      more: 'Подробнее', less: 'Свернуть',
+      l1: '1. Номер заявки',
+      l2: '2. Причина обращения: кратко, с каким вопросом или проблемой вы обратились',
+      l3: '3. Результат обращения: чем завершилось обращение',
+      ph2: 'Техническая проблема в Кабинете',
+      ph3: 'Неправильно составили заявку',
+      e1: 'Укажите номер заявки', e2: 'Укажите причину обращения', e3: 'Опишите результат обращения',
+      send: 'Отправить',
+      openTg: 'Откройте форму из Telegram, чтобы отправить.',
+      fail: 'Не удалось отправить. Попробуйте ещё раз.',
+      errAuth: 'Форма устарела. Закройте её и откройте заново из группы.',
+      doneTitle: 'Спасибо! Обращение отправлено', doneNum: 'Заявка № ',
+      thanks: 'Ваша обратная связь поможет улучшить бизнес-поддержку.',
+      again: 'Заполнить ещё одну', close: 'Закрыть',
+    },
+    uz: {
+      title: 'Hurmatli hamkorlar!',
+      p1: 'Biz sizlardan Biznes qo‘llab-quvvatlash xizmatiga murojaat qilish jarayonida duch kelgan muammo va qiyinchiliklar bo‘yicha fikr-mulohazalaringizni yig‘moqchimiz.',
+      p2: 'Sizdan qo‘llab-quvvatlash xizmati bilan ishlash jarayonida kutilgan natijaga erishilmagan holatlar haqida ma’lumot berishingizni so‘raymiz.',
+      p3: '«Murojaat natijasi» maydonida murojaatingiz qanday yakunlanganini tushuntiring. Masalan:',
+      examples: [
+        'Muammoni hal qilishda yordam berilmadi.',
+        'Javob olinmadi.',
+        'Murojaat noto‘g‘ri rasmiylashtirildi.',
+        'Murojaatni rasmiylashtirish jarayonida muammo noto‘g‘ri tushunildi yoki noto‘g‘ri qayd etildi.',
+        'Boshqa muammo (qanday muammo ekanini yozing).',
+      ],
+      p4: 'Sizning fikr-mulohazalaringiz muammoli jihatlarni aniqlash va Biznes qo‘llab-quvvatlash xizmati sifatini yaxshilashga yordam beradi.',
+      p5: 'Hamkorligingiz va yordamingiz uchun oldindan rahmat!',
+      more: 'Batafsil', less: 'Yig‘ish',
+      l1: '1. Murojaat raqami',
+      l2: '2. Murojaat sababi: qanday savol yoki muammo bilan murojaat qilganingizni qisqacha yozing',
+      l3: '3. Murojaat natijasi: murojaatingiz qanday yakunlandi',
+      ph2: 'Kabinetdagi texnik muammo',
+      ph3: 'Murojaat noto‘g‘ri rasmiylashtirildi',
+      e1: 'Murojaat raqamini kiriting', e2: 'Murojaat sababini kiriting', e3: 'Murojaat natijasini yozing',
+      send: 'Yuborish',
+      openTg: 'Yuborish uchun formani Telegram orqali oching.',
+      fail: 'Yuborib bo‘lmadi. Qaytadan urinib ko‘ring.',
+      errAuth: 'Forma eskirgan. Uni yoping va guruhdan qaytadan oching.',
+      doneTitle: 'Rahmat! Murojaat yuborildi', doneNum: 'Murojaat № ',
+      thanks: 'Fikr-mulohazangiz Biznes qo‘llab-quvvatlash xizmatini yaxshilashga yordam beradi.',
+      again: 'Yana bittasini to‘ldirish', close: 'Yopish',
+    },
+  };
+
   const tg = window.Telegram && window.Telegram.WebApp;
   const inTelegram = !!(tg && tg.initData);
   const $ = id => document.getElementById(id);
   let sending = false;
+  let lang = 'ru';
 
   if (tg) { tg.ready(); tg.expand(); }
 
-  $('short').addEventListener('input', e => { $('c-short').textContent = e.target.value.length + '/200'; });
+  // Язык: сохранённый выбор → язык интерфейса Telegram → русский
+  function initialLang() {
+    try { const saved = localStorage.getItem('form_lang'); if (saved === 'ru' || saved === 'uz') return saved; } catch (_) {}
+    const code = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || navigator.language || '';
+    return code.toLowerCase().startsWith('uz') ? 'uz' : 'ru';
+  }
+
+  function applyLang(l) {
+    lang = l;
+    const t = T[l];
+    document.documentElement.lang = l;
+    document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t[el.dataset.t]; });
+    $('examples').innerHTML = '';
+    t.examples.forEach(x => { const li = document.createElement('li'); li.textContent = x; $('examples').appendChild(li); });
+    $('short').placeholder = t.ph2;
+    $('desc').placeholder = t.ph3;
+    $('introToggle').textContent = $('intro').classList.contains('open') ? t.less : t.more;
+    document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
+    if (inTelegram && tg.MainButton) tg.MainButton.setText(t.send);
+    if ($('doneNum').dataset.num) $('doneNum').textContent = t.doneNum + $('doneNum').dataset.num;
+    $('status').textContent = '';
+  }
+
+  document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => {
+    applyLang(b.dataset.lang);
+    try { localStorage.setItem('form_lang', b.dataset.lang); } catch (_) {}
+  }));
+
+  $('introToggle').addEventListener('click', () => {
+    $('intro').classList.toggle('open');
+    applyLang(lang);
+  });
+
   ['num', 'short', 'desc'].forEach(id =>
     $(id).addEventListener('input', () => $('f-' + id).classList.remove('bad')));
 
@@ -111,9 +234,10 @@
 
   async function submit() {
     if (sending) return;
+    const t = T[lang];
     $('status').textContent = '';
     if (!validate()) { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); return; }
-    if (!inTelegram) { $('status').textContent = 'Откройте форму из Telegram, чтобы отправить.'; return; }
+    if (!inTelegram) { $('status').textContent = t.openTg; return; }
 
     sending = true;
     if (tg.MainButton) tg.MainButton.showProgress();
@@ -123,30 +247,31 @@
         method: 'POST',
         body: JSON.stringify({
           initData: tg.initData,
+          lang: lang,
           num: $('num').value.trim(),
           short: $('short').value.trim(),
           desc: $('desc').value.trim(),
         }),
       });
       const res = await r.json();
-      if (!res.ok) throw new Error(res.error || 'Ошибка');
-      $('doneNum').textContent = 'Заявка № ' + $('num').value.trim();
+      if (!res.ok) throw new Error(res.code === 'auth' ? t.errAuth : t.fail);
+      $('doneNum').dataset.num = $('num').value.trim();
+      $('doneNum').textContent = t.doneNum + $('doneNum').dataset.num;
       $('form').style.display = 'none';
       $('done').style.display = 'block';
       tg.MainButton.hide();
       if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
     } catch (e) {
-      $('status').textContent = 'Не удалось отправить: ' + e.message + '. Попробуйте ещё раз.';
+      $('status').textContent = e.message && (e.message === t.errAuth || e.message === t.fail) ? e.message : t.fail;
     } finally {
       sending = false;
       if (tg.MainButton) tg.MainButton.hideProgress();
     }
   }
 
-  // Новая заявка: очистить поля и вернуть форму
   $('againBtn').addEventListener('click', () => {
     ['num', 'short', 'desc'].forEach(id => { $(id).value = ''; $('f-' + id).classList.remove('bad'); });
-    $('c-short').textContent = '0/200';
+    delete $('doneNum').dataset.num;
     $('status').textContent = '';
     $('done').style.display = 'none';
     $('form').style.display = 'block';
@@ -156,8 +281,10 @@
   });
   $('closeBtn').addEventListener('click', () => { if (tg) tg.close(); });
 
+  applyLang(initialLang());
+
   if (inTelegram && tg.MainButton) {
-    tg.MainButton.setText('Отправить');
+    tg.MainButton.setText(T[lang].send);
     tg.MainButton.onClick(submit);
     tg.MainButton.show();
   } else {
